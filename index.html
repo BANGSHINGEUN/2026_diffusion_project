@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore how classifier-free guidance steers particles as noise falls, and how the condition and guidance strength change which tree branches the samples reach.">
+  <meta name="description" content="Explore how classifier-free guidance changes sample diversity and compare the spread of the final samples with that of the tilted density.">
   <meta name="theme-color" content="#faf9f5">
   <link rel="icon" href="./tree-mark.svg?v=3" type="image/svg+xml">
   <title>How CFG Shapes Sample Diversity · Diffusion Project</title>
@@ -20,7 +20,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span></span> Classifier-free guidance</p>
           <h1>How CFG Shapes <em>Sample Diversity</em></h1>
-          <p class="hero-summary">As noise falls, a changing score field steers particles toward the branches of a tree. If you start with the same particles but change the condition or the guidance strength, which branches do they reach?</p>
+          <p class="hero-summary">Stronger guidance can make samples match a condition more closely. But what happens to their diversity? Follow the same particles through a branching distribution and see how guidance changes where they gather and how widely they spread.</p>
           <div class="hero-links">
             <button type="button" class="primary" id="watch-run" aria-controls="guided" disabled><span aria-hidden="true">▶</span> Explore the simulation</button>
             <a class="text-link" href="#sampling">Step-by-step guide</a>
@@ -43,7 +43,7 @@
     <div class="shell article">
       <section id="introduction" aria-labelledby="introduction-title">
         <div class="section-intro">
-          <h2 id="introduction-title"><span class="section-label">Introduction</span>How does CFG change sample diversity?</h2>
+          <h2 id="introduction-title"><span class="section-label">Introduction</span>Understanding Diversity in Guided Diffusion</h2>
           <p><strong>Classifier-free guidance (CFG)</strong> is a standard tool for improving sample quality in diffusion models. It steers generation toward images that more clearly match a prompt or class label. That gain can come at a cost. Strong guidance can favor a narrower range of images even when many different ones fit the condition.</p>
           <p>Every panel below uses the same class label, “malamute.” Follow the second image in the bottom row of each panel. A dog barely visible against the grass becomes a recognizable close-up as guidance increases. Now look across all 16 samples in the last panel. Similar black-and-white faces appear again and again.</p>
           <figure class="guidance-example" id="cfg-image-example">
@@ -281,7 +281,7 @@
         <div class="section-intro" id="why-guidance">
           <h2 id="conclusion-title"><span class="section-label">Interpretation</span>How guidance steers samples and shapes their diversity</h2>
           <p>As noise falls, a push at one fork can change which branch a dot reaches. Look at <a class="text-link" href="#fork-comparison">two forks in the orange subtree</a> to see where that push points. Then compare <a class="text-link" href="#tilt-diversity">the final dots with the tilted density</a> to see how widely each spreads.</p>
-          <h3 id="guidance-direction">1. Where does the extra push point?</h3>
+          <h3 id="guidance-direction">1. Why can stronger guidance reduce diversity?</h3>
           <p>At <i>w</i> = 1, samples follow the conditional score. <strong>Above 1, guidance adds a push toward positions where an orange origin is easier to infer.</strong> The shared trunk can have high orange density, yet gray branches also feed into it. Farther along the orange branch, a dot’s position gives a clearer clue to where it came from.</p>
           <p>Let <i>C</i> mean that a dot came from the orange subtree. The conditional density <span data-tex="p_t(x\mid C)"></span> tells us where orange dots are common. Bayes’ rule lets us ask the question in reverse. Given a dot at <i>x</i>, how likely is an orange origin?</p>
           <div class="display-equation" data-wrap-aligned data-tex="\begin{aligned}
