@@ -1,4 +1,4 @@
-# How CFG steers samples
+# How CFG Shapes Sample Diversity
 
 [Live visualization](https://bangshingeun.github.io/2026_diffusion_project/) · [Source code](https://github.com/BANGSHINGEUN/2026_diffusion_project)
 

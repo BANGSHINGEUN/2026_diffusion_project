@@ -16,8 +16,9 @@ h1,h2,h3,p,figure{margin:0}
 .hero-inner{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);align-items:center;gap:clamp(25px,7vw,104px);padding-block:45px 48px}
 .eyebrow{font-size:11px;letter-spacing:.15em;text-transform:uppercase;font-weight:800;color:var(--green);display:flex;align-items:center;gap:9px;margin-bottom:17px}
 .eyebrow span{width:21px;height:1px;background:var(--green)}
-h1{font:560 clamp(52px,6.35vw,96px)/.98 var(--serif);letter-spacing:-.067em;color:#26332a}
-h1 em{font-style:normal;color:var(--green)}
+.hero-copy{container-type:inline-size}
+h1{font:560 min(13.3cqi,max(52px,6.35vw))/.98 var(--serif);letter-spacing:-.067em;color:#26332a}
+h1 em{display:block;font-style:normal;color:var(--green)}
 .hero-summary{margin-top:22px;max-width:470px;color:#515e52;font-size:16px}
 .hero-links{margin-top:25px;display:flex;gap:23px;align-items:center;flex-wrap:wrap}
 .primary,.play{display:inline-flex;gap:13px;align-items:center;background:var(--green);color:white;border:1px solid var(--green);border-radius:6px;padding:10px 15px;font-weight:700;font-size:13px}
