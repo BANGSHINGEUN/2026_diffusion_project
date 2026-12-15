@@ -57,11 +57,15 @@ h2{font:570 clamp(31px,4.15vw,55px)/1.05 var(--serif);color:var(--deep);letter-s
 .guidance-example-panels img{display:block;width:100%;height:auto}
 .guidance-example figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:9px 14px;border-top:1px solid var(--line);background:#f4f5ed;color:var(--muted);font-size:13px}
 .guidance-example figcaption a{color:var(--green);text-decoration:underline;text-underline-offset:2px}
-.experiment-guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px 30px;margin:18px 0 12px;padding:14px 0 0;border-top:1px solid var(--line);list-style-position:inside}
+.experiment-guide{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px 30px;margin:18px 0 10px;padding:14px 0 0;border-top:1px solid var(--line);list-style-position:inside}
+@media(max-width:760px){.experiment-guide{grid-auto-flow:row;gap:14px}}
 .experiment-guide li::marker,.experiment-guide h3{font:750 16px/1.3 var(--sans);color:var(--deep)}
 .experiment-guide h3{display:inline}
-.experiment-guide p{font-size:14px;margin-top:5px}
-.experiment-guide strong{color:var(--deep)}
+.experiment-guide p{font-size:14px;margin-top:5px;text-wrap:pretty}
+.experiment-guide strong{color:var(--deep);white-space:nowrap}
+.guide-link{display:inline-block;text-wrap:balance}
+.guide-link span{margin:0 4px}
+.more-comparisons{margin-top:12px}
 .control-hint{margin:0 0 8px;color:var(--muted);font-size:13px}
 .more-comparisons summary,.plot-notes summary{padding:6px 0;width:fit-content}
 .more-comparisons ul,.plot-notes ul{margin:4px 0 8px;padding-left:1.3em;color:var(--muted)}
