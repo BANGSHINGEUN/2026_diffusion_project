@@ -77,6 +77,9 @@ h2{font:570 clamp(31px,4.15vw,55px)/1.05 var(--serif);color:var(--deep);letter-s
 .display-equation{margin:14px 0;padding:10px 0;overflow-x:auto;text-align:center;font-size:clamp(.82rem,4.2vw,.9375rem);color:var(--deep);background:#f2f4ed;border-radius:5px}
 .display-equation .katex-display{width:max-content;margin:0 auto}
 .display-equation[data-wrap-aligned]{font-size:clamp(.75rem,3.9vw,.9375rem)}
+#guided-distribution{margin-top:24px}
+.tilt-identities{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 3rem;margin:14px 0;padding:10px 0;background:#f2f4ed;border-radius:5px}
+.tilt-identities .display-equation{margin:0;padding:0}
 .endpoint-figure{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--paper);overflow:hidden}
 .endpoint-figure figcaption,.endpoint-legend{display:flex;align-items:center;flex-wrap:wrap;gap:5px 16px}
 .endpoint-figure figcaption{justify-content:space-between;padding:10px 16px;background:#f4f5ed;color:var(--deep);font-size:13px;font-weight:650}
@@ -104,7 +107,6 @@ h2{font:570 clamp(31px,4.15vw,55px)/1.05 var(--serif);color:var(--deep);letter-s
 .endpoint-comparison small{display:block;margin-top:3px;color:var(--muted);font-size:12px}
 #why-guidance>h3{margin-top:clamp(24px,3vw,38px);padding-top:18px;border-top:1px solid var(--line)}
 #guidance-direction{text-wrap:balance}
-#guidance-direction span{display:block}
 #fork-comparison{margin:22px 0 0;color:var(--deep);font-size:17px}
 .fork-comparison{margin:14px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper)}
 .fork-comparison img{display:block;margin:auto;width:100%;max-width:1000px;height:auto}
@@ -283,7 +285,7 @@ th,td{padding:3px 8px;border-bottom:1px solid #e7e9e0}
 th:first-child,td:first-child{text-align:left}
 .method,.equation-strip{background:#eef1e8;border:1px solid #dce3d6;color:var(--deep);border-radius:8px;padding:15px 19px}
 .method{display:grid;grid-template-columns:1fr 1.2fr;gap:20px;align-items:center;margin-top:20px}
-.method h3,#conclusion h3,.chart-heading h3,.point-readout h3{font:640 23px/1.13 var(--serif);letter-spacing:-.025em;color:var(--deep)}
+.method h3,#guided-distribution,#conclusion h3,.chart-heading h3,.point-readout h3{font:640 23px/1.13 var(--serif);letter-spacing:-.025em;color:var(--deep)}
 .method p{font-size:13px;color:var(--muted);margin-top:5px}
 .equations>div,.equation-strip{overflow-x:auto}
 .equations>div{padding:3px 0}
