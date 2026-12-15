@@ -51,7 +51,9 @@ def run(url, executable):
         expect(active_condition).to_have_value("A")
         all_paths = sampling.get_by_role("button", name="All trajectories", exact=True)
         expect(all_paths).to_have_attribute("aria-pressed", "true")
-        assert page.url == url
+        project_path = "how-cfg-shapes-sample-diversity/"
+        expected_url = url if url.endswith("/" + project_path) else urljoin(url, project_path)
+        assert page.url == expected_url
         all_paths.click()
         expect(condition.locator(".condition-card > span")).to_have_text([
             "Both trees", "Tree A", "Subtree", "Branch", "Roots", "Stems", "Centerlines", "Edges",
@@ -85,7 +87,7 @@ def run(url, executable):
         ]
         expect(page.locator("#diversity, #distribution, #consistency, #references")).to_have_count(0)
         assert page.locator('a[href^="#"]').evaluate_all("links => links.every(a => document.getElementById(a.hash.slice(1)))")
-        metrics = page.evaluate("fetch('./data/conditions/comparison.json').then(r => r.json())")
+        metrics = page.evaluate("fetch('../data/conditions/comparison.json').then(r => r.json())")
         tree = metrics["0.01"]["A"]
         expect(page.locator("#sweep-readout")).to_contain_text(f"{tree['8']['effective']:.2f} effective groups at w = 8 ({tree['1']['effective']:.2f} at w = 1)")
         expect(sampling.locator("canvas")).to_have_count(1)
@@ -108,7 +110,7 @@ def run(url, executable):
         expect(auto).not_to_be_checked()
         expect(page.locator("#particle-heading")).to_have_text("Particle 3")
         zooms = page.evaluate("""async () => {
-          const {autoSamplingView} = await import('./js/plots.js');
+          const {autoSamplingView} = await import('../js/plots.js');
           return Array.from({length: 65}, (_, i) => autoSamplingView(1.5, i / 64, [0.45, 0.7]));
         }""")
         assert zooms[0] == {"bound": 1.5, "center": [0, 0]}
@@ -243,8 +245,8 @@ def run(url, executable):
         expect(page.locator("#guided-label")).to_have_text("w = 2")
         assert "w = 2" in text("#particle-description")
         parity = page.evaluate("""async () => {
-          const {makeScoreQuery} = await import('./js/math.js');
-          const dataset = await (await fetch('./data/gmm.json')).json();
+          const {makeScoreQuery} = await import('../js/math.js');
+          const dataset = await (await fetch('../data/gmm.json')).json();
           const query = makeScoreQuery(dataset);
           return [[0, .05, 'A', [0, .03]], [1, Math.hypot(.2, .02), 'B', [.42, -.6]],
                   [0, 1, 'A', [2, -1.5]]].flatMap(([label, sigma, target, pt]) =>
@@ -370,7 +372,7 @@ def run(url, executable):
           .map(({start, end}) => ({start, end}))""")
         field = highlighted_fields()
         sigma = page.evaluate("""async () => {
-          const manifest = await (await fetch('./data/manifest.json')).json();
+          const manifest = await (await fetch('../data/manifest.json')).json();
           return Math.hypot(manifest.noise[manifest.displayFrames[28]], .02);
         }""")
         c, _, u, _ = gmm.fields(np.array([[0.15, -0.30]]), sigma, 0)
@@ -508,7 +510,7 @@ def run(url, executable):
         assert np.max(np.linalg.norm(ends - starts, axis=1)) > 15
         # A long arrow can follow a branch, but neither shafts nor dashed tip segments may cross its outline.
         clear = page.evaluate("""async () => {
-          const {densityOutlineTest} = await import('./js/plots.js');
+          const {densityOutlineTest} = await import('../js/plots.js');
           const square = r => [[-r,-r], [r,-r], [r,r], [-r,r], [-r,-r]].map(p => p.map(v => v + 50));
           const shape = (...rings) => ({type: 'MultiPolygon', coordinates: [rings]});
           const density = {meta: {side: 100, bound: 50}, contours: [[shape(square(30), square(10)), shape(square(20))]]};
@@ -764,14 +766,14 @@ def run(url, executable):
         joint[0][:] *= .5
         original = Mixture([joint])
         spatial_scores = page.evaluate("""async () => {
-          const {makeScoreQuery, unpackConditionModel} = await import('./js/math.js');
-          const json = file => fetch('./data/' + file).then(r => r.json());
+          const {makeScoreQuery, unpackConditionModel} = await import('../js/math.js');
+          const json = file => fetch('../data/' + file).then(r => r.json());
           const [gmm, catalog] = await Promise.all([json('gmm.json'), json('conditions/index.json')]);
           const families = await Promise.all(catalog.families.map(json));
           const events = Object.assign({}, ...families.map(f => f.events)), models = new Map();
           for (const e of Object.values(events)) {
             if (!e.model || models.has(e.model.file + '/0')) continue;
-            const r = await fetch('./data/' + e.model.file);
+            const r = await fetch('../data/' + e.model.file);
             const raw = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
             unpackConditionModel(models, e.model, new Float32Array(raw));
           }
@@ -847,7 +849,7 @@ def run(url, executable):
 
         # A standard 2D Gaussian has concentric HDR radii 1.18, 1.79 and 2.45.
         gaussian = page.evaluate("""async () => {
-          const {tiltedDensity, countTiltedParticles, drawTiltedDensity} = await import('./js/tilted-density.js?v=2');
+          const {tiltedDensity, countTiltedParticles, drawTiltedDensity} = await import('../js/tilted-density.js?v=2');
           const side = 128, bound = 4, unit = side / (2 * bound);
           const unconditional = Float64Array.from({length: side ** 2}, (_, i) => {
             const x = (i % side + 0.5) / unit - bound;
@@ -997,9 +999,9 @@ def run(url, executable):
             choose_condition(key)
             ready()
             family = "path" if key == "root-to-tip" else "band"
-            event = page.request.get(urljoin(page.url, f"data/tree-conditions/{family}.json")).json()["events"][key]
+            event = page.request.get(urljoin(page.url, f"../data/tree-conditions/{family}.json")).json()["events"][key]
             contour = event["contours"]
-            payload = page.request.get(urljoin(page.url, "data/" + contour["file"])).body()
+            payload = page.request.get(urljoin(page.url, "../data/" + contour["file"])).body()
             raster = np.frombuffer(gzip.decompress(payload), "<f4")
             # Probe the clean path (including its tip) and transverse slices through both trees.
             ids = [lo // 8 for lo, _ in event["ranges"]] if family == "path" else [0, b_root]
