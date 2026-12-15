@@ -1,12 +1,12 @@
 # How CFG Shapes Sample Diversity
 
-[Live visualization](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/) · [Source code](https://github.com/BANGSHINGEUN/2026_diffusion_project)
+[Live visualization](https://bangshingeun.github.io/2026_diffusion_project/) · [Source code](https://github.com/BANGSHINGEUN/2026_diffusion_project)
 
-This project explores how classifier-free guidance (CFG) steers diffusion samples and why making them match a condition more closely can reduce their diversity. The interactive 2D simulator models two fractal trees as a Gaussian mixture and shows how the score fields guide particles as noise falls. You can vary the condition and guidance strength while keeping the starting particles fixed, then compare how many reach the requested branches and how widely their endpoints spread. [Introduction](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/#introduction)
+This project explores how classifier-free guidance (CFG) steers diffusion samples and why making them match a condition more closely can reduce their diversity. The interactive 2D simulator models two fractal trees as a Gaussian mixture and shows how the score fields guide particles as noise falls. You can vary the condition and guidance strength while keeping the starting particles fixed, then compare how many reach the requested branches and how widely their endpoints spread. [Introduction](https://bangshingeun.github.io/2026_diffusion_project/#introduction)
 
 ## Try the simulation
 
-Open the [simulator](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/#sampling). Every run starts with the same 1,200 dots.
+Open the [simulator](https://bangshingeun.github.io/2026_diffusion_project/#sampling). Every run starts with the same 1,200 dots.
 
 1. Start with **Tree A**. Turn on all three **Score fields**, then select **Reset → Play time**. The red arrows use both trees, the blue arrows use the selected condition and the green arrows show the guided score. Click a point to compare all three at the same location.
 2. Choose **Subtree** and **Target noise 0.01**. Select **Final → w = 0 → Play w**. Time stays fixed. Watch which branches gain dots and which empty out as guidance increases. Set the slider to 1 and 8 to reproduce the comparison below.
@@ -23,13 +23,13 @@ s_{\mathrm{CFG}}=s_c+(w-1)(s_c-s_u)
 =\nabla_x\log p_t(x\mid C)+(w-1)\nabla_x\log\Pr(C\mid X_t=x).
 $$
 
-At $w=0$ the sampler follows the unconditional score. At $w=1$ it follows the conditional score. Above 1, guidance adds a push toward positions that give clearer evidence of a subtree origin. The sampler integrates $dx/dt=-s_{\mathrm{CFG}}/2$ as variance-time $t$ decreases to zero. [Interpretation](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/#conclusion)
+At $w=0$ the sampler follows the unconditional score. At $w=1$ it follows the conditional score. Above 1, guidance adds a push toward positions that give clearer evidence of a subtree origin. The sampler integrates $dx/dt=-s_{\mathrm{CFG}}/2$ as variance-time $t$ decreases to zero. [Interpretation](https://bangshingeun.github.io/2026_diffusion_project/#conclusion)
 
 ## What the samples show
 
-At step 64 of 128 with target noise 0.01, the shared fork has the **higher conditional density** (3.89 versus 2.69 per square unit). Yet gray branches also meet there. An observed dot is **more likely to have come from the subtree at the next fork** (97.6% versus 74.4% at the shared fork). These values explain the two terms in the score at this noise level. [See the two forks](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/#fork-comparison)
+At step 64 of 128 with target noise 0.01, the shared fork has the **higher conditional density** (3.89 versus 2.69 per square unit). Yet gray branches also meet there. An observed dot is **more likely to have come from the subtree at the next fork** (97.6% versus 74.4% at the shared fork). These values explain the two terms in the score at this noise level. [See the two forks](https://bangshingeun.github.io/2026_diffusion_project/#fork-comparison)
 
-The final figure follows the same starting dots to $t=0$ at three strengths, holding the subtree and target noise fixed. [Compare the endpoints](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/#subtree-endpoints)
+The final figure follows the same starting dots to $t=0$ at three strengths, holding the subtree and target noise fixed. [Compare the endpoints](https://bangshingeun.github.io/2026_diffusion_project/#subtree-endpoints)
 
 | Subtree at the final step | $w=0$ | $w=1$ | $w=8$ |
 | --- | ---: | ---: | ---: |

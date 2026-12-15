@@ -104,7 +104,7 @@ node scripts/subtree-endpoints.mjs
 python python/validate.py --threads 4
 ```
 
-To regenerate the subtree interpretation figures from the committed data, run `node scripts/subtree-endpoints.mjs`. The [fork comparison](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/#fork-comparison) evaluates conditional density and posterior probability at the two junctions at step 64 and writes desktop and mobile SVGs. The [endpoint comparison](https://bangshingeun.github.io/2026_diffusion_project/how-cfg-shapes-sample-diversity/#subtree-endpoints) uses the final saved particle positions and a Gaussian KDE with bandwidth 0.04 at each strength. The script prints the on-target counts and effective areas used to check the figure labels.
+To regenerate the subtree interpretation figures from the committed data, run `node scripts/subtree-endpoints.mjs`. The [fork comparison](https://bangshingeun.github.io/2026_diffusion_project/#fork-comparison) evaluates conditional density and posterior probability at the two junctions at step 64 and writes desktop and mobile SVGs. The [endpoint comparison](https://bangshingeun.github.io/2026_diffusion_project/#subtree-endpoints) uses the final saved particle positions and a Gaussian KDE with bandwidth 0.04 at each strength. The script prints the on-target counts and effective areas used to check the figure labels.
 
 The Tree A and Centerlines comparison has a separate build-only plotting dependency, Matplotlib. Run these commands from the repository root.
 
