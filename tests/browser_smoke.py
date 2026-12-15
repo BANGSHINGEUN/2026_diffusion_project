@@ -1,6 +1,5 @@
 """Exercise the published static entry point with Chromium and Playwright."""
 import argparse
-from collections import Counter
 import gzip
 from pathlib import Path
 import re
@@ -52,8 +51,6 @@ def run(url, executable):
         expect(active_condition).to_have_value("A")
         all_paths = sampling.get_by_role("button", name="All trajectories", exact=True)
         expect(all_paths).to_have_attribute("aria-pressed", "true")
-        expect(sampling.locator("#cohort-key")).to_be_visible()
-        expect(sampling.locator("#cohort-key span")).to_have_text(["A left", "A right", "B left", "B right"])
         assert page.url == url
         all_paths.click()
         expect(condition.locator(".condition-card > span")).to_have_text([
@@ -176,16 +173,12 @@ def run(url, executable):
         strokes = page.evaluate("window.plotStrokes.splice(0).filter(s => s.segments === 64)")
         final_paths = [s for s in strokes if abs(s["width"] - 0.8) < 1e-5]
         assert len(final_paths) == 1200
-        swatches = sampling.locator("#cohort-key span")
-        expect(swatches).to_have_text(["A left", "A right", "B left", "B right"])
-        stroke_colors = swatches.evaluate_all("""elements => {
+        gray_stroke = page.evaluate("""() => {
           const ctx = document.createElement('canvas').getContext('2d');
-          return elements.map(el => {
-            ctx.strokeStyle = el.style.getPropertyValue('--dot') + '24';
-            return ctx.strokeStyle;
-          });
+          ctx.strokeStyle = '#58585824';
+          return ctx.strokeStyle;
         }""")
-        assert Counter(path["color"] for path in final_paths) == dict(zip(stroke_colors, [294, 315, 298, 293]))
+        assert {path["color"] for path in final_paths} == {gray_stroke}
         assert not any(s["width"] >= 1.7 for s in strokes)
         choose(sampling, "Fit view")
         fitted_paths = page.evaluate("window.plotStrokes.splice(0).filter(s => Math.abs(s.width - 0.8) < 1e-5)")
@@ -802,6 +795,19 @@ def run(url, executable):
               }
             }
           }
+          // The overlay needs posterior accuracy in the tails as well as in the visible branches.
+          for (const id of ['all', 'A', 'root-to-tip', 'core', 'edge']) {
+            const {side, bound, unconditional, posterior} = query.densityGrid(1, id, 1.55);
+            for (const x of [0.1, 0.5, 0.75]) {
+              const col = Math.floor(x * side), row = Math.floor(0.55 * side);
+              const point = [col, row].map(i => bound * (2 * (i + 0.5) / side - 1));
+              const exact = query(point, 1, id, 16), i = row * side + col;
+              if (Math.abs(Math.log(unconditional[i]) - exact.logUnconditional) > 1e-8
+                || Math.abs(posterior[i] - exact.posterior) > 1e-8) {
+                throw new Error('Incorrect tilted density inputs for ' + id + ' at ' + point);
+              }
+            }
+          }
           return Object.entries(events).map(([id,e]) => ({id, model:e.model, ranges:e.ranges,
             positive:e.positive, prior:e.prior, fields:query([.22,.5],.12,id,8)}));
         }""")
@@ -829,6 +835,42 @@ def run(url, executable):
         expect(page.locator("#condition-size")).to_contain_text("254 of 254")
         fixed = displayed_paths(0)
         np.testing.assert_array_equal(fixed, displayed_paths(16))
+        tilt = sampling.get_by_role("button", name="Tilted density", exact=True)
+        readout = sampling.locator("#tilt-readout")
+        expect(readout).to_be_hidden()
+        tilt.click()
+        expect(readout.get_by_role("columnheader")).to_have_text(["95%", "80%", "50%"])
+        expect(readout.locator("#tilt-total")).to_have_text("of 1,200")
+        counts = [int(value.replace(",", "")) for value in readout.locator("td small").all_text_contents()]
+        assert 1200 >= counts[0] >= counts[1] >= counts[2] >= 0
+        assert readout.locator("td strong").all_text_contents() == [f"{100 * n / 1200:.1f}%" for n in counts]
+
+        # A standard 2D Gaussian has concentric HDR radii 1.18, 1.79 and 2.45.
+        gaussian = page.evaluate("""async () => {
+          const {tiltedDensity, countTiltedParticles, drawTiltedDensity} = await import('./js/tilted-density.js?v=2');
+          const side = 128, bound = 4, unit = side / (2 * bound);
+          const unconditional = Float64Array.from({length: side ** 2}, (_, i) => {
+            const x = (i % side + 0.5) / unit - bound;
+            const y = (Math.floor(i / side) + 0.5) / unit - bound;
+            return Math.exp(-0.5 * (x * x + y * y));
+          });
+          const reference = tiltedDensity({side, bound, unconditional, posterior: new Float64Array(side ** 2).fill(1)}, 8);
+          const ctx = new OffscreenCanvas(side, side).getContext('2d');
+          const radii = [0, 1.45, 2.1, 3];
+          const counts = countTiltedParticles(ctx, reference, radii.flatMap(x => [x, 0]));
+          drawTiltedDensity({ctx, unit, x: v => (bound + v) * unit, y: v => (bound - v) * unit}, reference);
+          const alphas = radii.map(r => ctx.getImageData((bound + r) * unit, side / 2, 1, 1).data[3]);
+          return {counts, alphas};
+        }""")
+        assert gaussian["counts"] == [3, 2, 1]
+        core, middle, outer, outside = gaussian["alphas"]
+        assert core > middle > outer > outside == 0
+        whole_tree_mass = readout.inner_text()
+        strength(sampling, 0)
+        expect(readout).to_have_text(whole_tree_mass, use_inner_text=True)
+        strength(sampling, 16)
+        tilt.click()
+        expect(readout).to_be_hidden()
         value = metrics["0.32"]["all"]["1"]["effective"]
         expect(sampling.locator("#sweep-readout")).to_contain_text(f"{value:.2f} effective groups at w = 16 ({value:.2f} at w = 1)")
         assert condition.get_by_role('radio').evaluate_all('items => items.map(x => x.value)') == [
@@ -922,7 +964,7 @@ def run(url, executable):
         guided.evaluate("""canvas => {
           const ctx = canvas.getContext('2d');
           const swatch = document.createElement('canvas').getContext('2d');
-          swatch.fillStyle = '#263d337a';
+          swatch.fillStyle = '#5858587a';
           const fill = ctx.fill;
           ctx.fill = function(...args) {
             if (this.fillStyle === swatch.fillStyle)
@@ -1099,8 +1141,6 @@ def run(url, executable):
         page.goto(urljoin(url, "?condition=all&trajectories=all#guided-title"), wait_until="networkidle")
         expect(active_condition).to_have_value("all")
         expect(all_paths).to_have_attribute("aria-pressed", "true")
-        expect(sampling.locator("#cohort-key")).to_be_visible()
-        expect(sampling.locator("#cohort-key span")).to_have_count(4)
         all_paths.click()
         assert "trajectories=off" in page.url and "condition=all" in page.url
         page.reload(wait_until="networkidle")

@@ -12,8 +12,9 @@ export function unpackConditionModel(models, {file, counts}, values) {
 
 // Along one horizontal grid row a Gaussian's log density is a quadratic in x.
 // Its successive mass ratios therefore differ by the constant exp(-precisionXX * pitch²).
-// Accumulate density and its two derivatives together, in the original plot coordinates.
+// A sparse score grid also accumulates both spatial derivatives.
 function addGaussianRows(moments, data, xs, ys, rowStart, rowEnd) {
+  const densityOnly = !rowStart;
   const pitch = xs[1] - xs[0];
   const rowPitch = ys[1] - ys[0];
   const minLog = -80;
@@ -26,19 +27,28 @@ function addGaussianRows(moments, data, xs, ys, rowStart, rowEnd) {
     const firstRow = Math.max(0, Math.ceil((my - yRadius - ys[0]) / rowPitch));
     const lastRow = Math.min(ys.length - 1, Math.floor((my + yRadius - ys[0]) / rowPitch));
     for (let row = firstRow; row <= lastRow; row++) {
-      if (rowEnd[row] < rowStart[row]) continue;
+      if (!densityOnly && rowEnd[row] < rowStart[row]) continue;
       const dy = my - ys[row];
       const rowPeak = logPeak - 0.5 * rowPrecision * dy * dy;
       if (rowPeak < minLog) continue;
       const center = mx + tilt * dy;
       const radius = Math.sqrt(2 * (rowPeak - minLog) / xx);
-      const first = Math.max(rowStart[row], Math.ceil((center - radius - xs[0]) / pitch));
-      const last = Math.min(rowEnd[row], Math.floor((center + radius - xs[0]) / pitch));
+      const first = Math.max(rowStart?.[row] ?? 0, Math.ceil((center - radius - xs[0]) / pitch));
+      const last = Math.min(rowEnd?.[row] ?? xs.length - 1, Math.floor((center + radius - xs[0]) / pitch));
       if (first > last) continue;
       const dx = mx - xs[first];
       let vx = xx * dx + xy * dy, vy = xy * dx + yy * dy;
       let mass = Math.exp(logPeak - 0.5 * (dx * vx + dy * vy));
       let ratio = Math.exp(vx * pitch - 0.5 * curvature);
+      if (densityOnly) {
+        const offset = row * xs.length;
+        for (let col = first; col <= last; col++) {
+          moments[offset + col] += mass;
+          mass *= ratio;
+          ratio *= decay;
+        }
+        continue;
+      }
       let slot = 3 * (row * xs.length + first);
       for (let col = first; col <= last; col++, slot += 3) {
         moments[slot] += mass;
@@ -142,6 +152,37 @@ export function makeScoreQuery(dataset, events = {}, spatialModels = new Map()) 
     const cfg = w === 0 ? unconditional : selected.score.map((s, i) => s + (w - 1) * guidance[i]);
     return {conditional: selected.score, unconditional, guidance, cfg, posterior, logConditional, logUnconditional};
   }
+
+  // Shading assets trim each class tail independently. Re-evaluate the mixtures here:
+  // even a visually faint complement can change the posterior raised to a large w.
+  query.densityGrid = function(sigma, label, treeBound) {
+    const bound = treeBound + 8.5 * sigma;
+    // Aim for four cells per noise SD while resolving the low-noise branches.
+    const side = Math.min(512, Math.max(96, Math.ceil(8 * bound / sigma)));
+    const axis = Float64Array.from({length: side}, (_, i) => ((i + 0.5) * 2 / side - 1) * bound);
+    const sumMixture = (values, key) => addGaussianRows(values, coefficients(key, sigma), axis, axis);
+    const unconditional = new Float64Array(side * side);
+    const posterior = new Float64Array(unconditional.length);
+    const tree = label === 'B' ? 'B' : 'A';
+    sumMixture(unconditional, tree);
+    if (label === tree) posterior.set(unconditional);
+    sumMixture(unconditional, tree === 'A' ? 'B' : 'A');
+    const event = events[label];
+    if (event?.ranges) sumMixture(posterior, label);
+    if (event?.model) sumMixture(posterior, event.model.file + '/0');
+    for (let i = 0; i < unconditional.length; i++) {
+      // Tree/subset component weights sum to two across both trees. Band model
+      // weights use the joint probability scale and describe the center event.
+      unconditional[i] *= 0.5;
+      if (label === 'all') posterior[i] = 1;
+      else if (unconditional[i] > 0) {
+        const joint = event?.model ? posterior[i] : 0.5 * posterior[i];
+        const probability = Math.min(1, joint / unconditional[i]);
+        posterior[i] = event?.model && !event.positive ? 1 - probability : probability;
+      }
+    }
+    return {side, bound, unconditional, posterior};
+  };
 
   // Both band conditions use the same joint and centerline mixtures.
   query.bandGrid = function(xs, ys, points, sigma, label, w) {

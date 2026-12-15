@@ -12,6 +12,8 @@ Open the [simulator](https://bangshingeun.github.io/2026_diffusion_project/#samp
 2. Choose **Subtree** and **Target noise 0.01**. Select **Final → w = 0 → Play w**. Time stays fixed. Watch which branches gain dots and which empty out as guidance increases. Set the slider to 1 and 8 to reproduce the comparison below.
 3. Switch to **Both trees** and repeat. Every sample already satisfies this condition, so the arrows coincide and the final dots stay in place as the strength changes.
 
+Turn on **Tilted density** above the plot to compare the dots with $\tilde p_t(x)\propto p_t(x)\,p_t(C\mid x)^w$. From light to dark, the purple regions enclose approximately 95%, 80% and 50% of its mass. The readout gives the fraction and count of particles inside each contour, including particles beyond the current view. The guided score equals the score of the tilt at each time. Following it reproduces the tilted family when that family satisfies the forward Fokker–Planck equation and the starting law matches. Here every run uses shared standard Gaussian starts.
+
 ## Mathematical background
 
 A score points toward increasing log density at a fixed noise level. For the event $C$ that a sample came from the orange subtree, the unconditional score is $s_u=\nabla_x\log p_t(x)$ and the conditional score is $s_c=\nabla_x\log p_t(x\mid C)$. Bayes’ rule gives $p_t(x\mid C)/p_t(x)=\Pr(C\mid X_t=x)/\Pr(C)$. The prior is constant in $x$, so the difference between the scores is the gradient of the log posterior.
@@ -38,6 +40,10 @@ The final figure follows the same starting dots to $t=0$ at three strengths, hol
 **Fidelity** counts a hit when the most probable branch group at the endpoint belongs to the subtree. **Diversity** uses every endpoint. A Gaussian kernel density estimate with bandwidth 0.04 gives the cloud’s effective area, the area of a uniform distribution with the same entropy.
 
 Raising $w$ from 1 to 8 puts 46 more samples on target while shrinking their effective area by 26%. The shared trunk still qualifies, yet its count falls from 658 to zero. Stronger guidance can make individual samples clearer matches for the condition while making the collection less diverse.
+
+### Does the final sample cloud cover more area than the tilt?
+
+At target noise 0.01, Tree A and Tree B have only 1.1% density overlap. Centerlines and Edges have 72.7% overlap. At the same final step and guidance strength (<i>w</i> = 16), the CFG endpoints have **less** effective area than the tilt for Tree A (0.39 versus 0.88 square plot units) and **more** for Centerlines (1.32 versus 0.26). Raising guidance barely changes Tree A’s tilted area. For Centerlines, the tilted area falls from 1.70 at <i>w</i> = 1 to 0.26 at 16 while the dots still occupy the outer branches. All effective areas use the same Gaussian bandwidth of 0.04. [Endpoint maps and strength curves](figures/cfg-vs-tilt-diversity.svg) · [Numerical calculation](python/tilt_diversity_figure.py)
 
 ## Implementation
 

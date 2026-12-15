@@ -1,7 +1,8 @@
 import {conditionDensityPainter, withSegmentFootprints} from './condition-geometry.js?v=30';
 import {conditionControls, conditionMeasure} from './conditions.js?v=35';
 import {unpackSweep} from './sweep.js?v=23';
-import {makeScoreQuery, unpackConditionModel} from './math.js?v=24';
+import {makeScoreQuery, unpackConditionModel} from './math.js?v=25';
+import {tiltedDensity, drawTiltedDensity, countTiltedParticles} from './tilted-density.js?v=2';
 import {arrow, autoSamplingView, cleanContours, clip, connectScoreTips, densityOutlineTest, densityFieldMask, drawFieldGrid, drawTrees,
   fieldColors, fieldGrid, grid, marker, number, samplingDensityAt, scoreHead, surface} from './plots.js?v=31';
 
@@ -9,21 +10,6 @@ const $ = id => document.getElementById(id);
 const all = selector => [...document.querySelectorAll(selector)];
 const dataURL = name => new URL('../data/' + name, import.meta.url);
 const cache = new Map();
-
-function trackReadingSection() {
-  const links = all('.site-header nav a');
-  const sections = links.map(link => $(link.hash.slice(1)));
-  const readingLine = 100; // Just below the sticky header and anchor scroll padding.
-  const observer = new IntersectionObserver(() => {
-    const first = sections.findIndex(section => section.getBoundingClientRect().bottom > readingLine);
-    const current = links[first] ?? links[links.length - 1];
-    for (const link of links) {
-      if (link === current) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    }
-  }, {rootMargin: `-${readingLine}px 0px 0px`});
-  sections.forEach(section => observer.observe(section));
-}
 
 async function request(name) {
   // Generated assets and their metadata share stable URLs across data revisions.
@@ -65,11 +51,11 @@ const state = {
   overlays: new Set(['cfg']),
   fieldView: 'density', scoreDetailOpen: false,
   sample: {id: null, point: null},
-  allTrajectories: true, autoZoom: false, magnification: 1, region: null,
+  showTilt: false, allTrajectories: true, autoZoom: false, magnification: 1, region: null,
 };
 
 const sampleCanvas = $('guided');
-const cohortColors = {'A left': '#2866a5', 'A right': '#ae4585', 'B left': '#128574', 'B right': '#ad8016'};
+const trajectoryGray = '#585858';
 const scoreFields = Object.keys(fieldColors);
 const maskLagFrames = 3;
 const msPerSavedFrame = 80;
@@ -85,7 +71,6 @@ let resizeRequest, playbackRequest, fullSamplingView, samplePlot;
 let regionDrag, sweepRequest;
 const sweepCache = new Map();
 const branchData = new Map();
-let referenceCohorts;
 const spatialModels = new Map();
 
 async function loadConditionModel(event) {
@@ -274,32 +259,6 @@ function branchStats(file) {
   return branchData.get(file);
 }
 
-async function wholeTreeCohorts() {
-  if (referenceCohorts) return referenceCohorts;
-  const profile = conditions.events.all.profiles[0.01];
-  const [stats, referencePath] = await Promise.all([branchStats(profile.diversity), sweepPaths(profile, 'all')]);
-  const {branches, referenceGroups} = stats.classes.all;
-  const labels = referenceGroups.map(group => {
-    const {label, cohort} = branches[group];
-    return label[0] + ' ' + cohort.toLowerCase();
-  });
-  const cohorts = Object.fromEntries(Object.keys(cohortColors).map(label => [label, []]));
-  const starts = referencePath(0).subarray(0, 2 * manifest.particles);
-  for (const tree of ['A', 'B']) {
-    const ids = d3.range(labels.length).filter(id => labels[id][0] === tree);
-    const trunk = tree + ' trunk';
-    // Extend each first-fork color into its own tree's trunk using shared Gaussian starts.
-    const neighbors = d3.quadtree(ids.filter(id => labels[id] !== trunk),
-      id => starts[2 * id], id => starts[2 * id + 1]);
-    for (const id of ids) {
-      const source = labels[id] === trunk ? neighbors.find(starts[2 * id], starts[2 * id + 1]) : id;
-      cohorts[labels[source]].push(id);
-    }
-  }
-  referenceCohorts = cohorts;
-  return cohorts;
-}
-
 // Fallback for datasets that predate the compact endpoint contour file.
 async function endpointDensity(event, spread) {
   const meta = event.contours?.frames.find(frame => frame.sigma === spread) ?? targetProfiles[spread].contours;
@@ -340,6 +299,8 @@ async function loadSampling() {
   samplingDensityCache.clear();
   clearRegionDrag();
   selection = samplePlot = null;
+  $('tilt-readout').hidden = true;
+  $('tilted-density').disabled = true;
   surface(sampleCanvas, 1);
   $('score-detail').hidden = true;
   $('watch-run').disabled = $('score-example').disabled = $('play-weight').disabled = true;
@@ -348,11 +309,10 @@ async function loadSampling() {
   updateControls();
   samplingStatus(`Loading trajectories · target σ = ${spread} · ${event.title}…`, true);
   try {
-    const [samplePath, densityFrames, stats, cohorts] = await Promise.all([
+    const [samplePath, densityFrames, stats] = await Promise.all([
       sweepPaths(profile, target),
       conditionDensityFrames(event, spread),
       branchStats(profile.diversity),
-      wholeTreeCohorts(),
       loadConditionModel(event),
     ]);
     if (ticket !== samplingTicket) return;
@@ -364,7 +324,7 @@ async function loadSampling() {
     }
     selection = {
       samplePath, scratch, framePoints: new Float32Array(2 * manifest.particles), fixedPath,
-      weights: profile.weights, densityFrames, spread, stats, cohorts,
+      weights: profile.weights, densityFrames, spread, stats,
       paintDensity: conditionDensityPainter(event, conditions.geometry), layer: 'A',
     };
     if (state.sample.id === null && state.sample.point === null) {
@@ -376,6 +336,7 @@ async function loadSampling() {
     }
     samplingStatus('', false);
     $('watch-run').disabled = $('score-example').disabled = $('play-weight').disabled = false;
+    $('tilted-density').disabled = false;
     showWeight();
   } catch (error) {
     if (ticket !== samplingTicket) return;
@@ -554,6 +515,28 @@ function samplingDensity(frame) {
   return samplingDensityCache.get(key);
 }
 
+function showTiltedDensity(plot, sigma, particles) {
+  // The integration grid stays in model coordinates when the camera moves.
+  if (selection.tiltStep !== state.step) {
+    selection.tiltStep = state.step;
+    selection.tiltBasis = query.densityGrid(sigma, state.condition, manifest.contours.bound);
+    selection.tiltDensity = null;
+  }
+  if (selection.tiltDensity?.w !== state.w) {
+    selection.tiltDensity = tiltedDensity(selection.tiltBasis, state.w);
+    const counts = countTiltedParticles(plot.ctx, selection.tiltDensity, particles);
+    const total = particles.length / 2;
+    $('tilt-total').textContent = `of ${total.toLocaleString()}`;
+    selection.tiltDensity.levels.forEach(({percent}, i) => {
+      const count = counts[i];
+      $(`tilt-count-${percent}`).textContent = count.toLocaleString();
+      $(`tilt-share-${percent}`).textContent = `${(100 * count / total).toFixed(1)}%`;
+    });
+  }
+  drawTiltedDensity(plot, selection.tiltDensity);
+  $('tilt-readout').hidden = false;
+}
+
 function renderSampling() {
   if (!selection?.trajectory) return;
   const {trajectory, spread} = selection;
@@ -607,34 +590,21 @@ function renderSampling() {
   let selectedFields;
 
   clip(plot);
-  if (state.allTrajectories) {
-    for (const [name, ids] of Object.entries(selection.cohorts)) {
-      ctx.strokeStyle = cohortColors[name] + '24';
-      ctx.lineWidth = 0.8;
-      if (frame > 0) {
-        for (const id of ids) tracePath(plot, trajectory, frame, id);
-      }
-    }
-    for (const [name, ids] of Object.entries(selection.cohorts)) {
-      ctx.beginPath();
-      for (const id of ids) {
-        const px = x(particles[2 * id]), py = y(particles[2 * id + 1]);
-        ctx.moveTo(px + 1.8, py);
-        ctx.arc(px, py, 1.8, 0, 2 * Math.PI);
-      }
-      ctx.fillStyle = cohortColors[name] + 'd0';
-      ctx.fill();
-    }
-  } else {
-    ctx.beginPath();
-    for (let i = 0; i < particles.length; i += 2) {
-      const px = x(particles[i]), py = y(particles[i + 1]);
-      ctx.moveTo(px + 1.22, py);
-      ctx.arc(px, py, 1.22, 0, 2 * Math.PI);
-    }
-    ctx.fillStyle = '#263d337a';
-    ctx.fill();
+  if (state.showTilt) showTiltedDensity(plot, effectiveSigma, particles);
+  if (state.allTrajectories && frame > 0) {
+    ctx.strokeStyle = trajectoryGray + '24';
+    ctx.lineWidth = 0.8;
+    for (let id = 0; id < manifest.particles; id++) tracePath(plot, trajectory, frame, id);
   }
+  const radius = state.allTrajectories ? 1.8 : 1.22;
+  ctx.beginPath();
+  for (let i = 0; i < particles.length; i += 2) {
+    const px = x(particles[i]), py = y(particles[i + 1]);
+    ctx.moveTo(px + radius, py);
+    ctx.arc(px, py, radius, 0, 2 * Math.PI);
+  }
+  ctx.fillStyle = trajectoryGray + (state.allTrajectories ? 'd0' : '7a');
+  ctx.fill();
   const fieldOpacity = state.allTrajectories ? 0.25 : 0.68;
   if (useDensity) {
     ctx.save();
@@ -872,7 +842,6 @@ function connectSamplingPointer(canvas) {
 function setAllTrajectories(value) {
   state.allTrajectories = value;
   $('all-trajectories').setAttribute('aria-pressed', String(value));
-  $('all-trajectories-note').hidden = $('cohort-key').hidden = !value;
   const url = new URL(location.href);
   if (!value) url.searchParams.set('trajectories', 'off');
   else if (url.searchParams.get('trajectories') === 'off') url.searchParams.delete('trajectories');
@@ -970,13 +939,12 @@ function connect() {
     renderSampling();
   });
   $('final').addEventListener('click', () => { stopSweep(); setPlaying(false); setStep(manifest.noise.length - 1); });
-  for (const [name, color] of Object.entries(cohortColors)) {
-    const swatch = document.createElement('span');
-    swatch.style.setProperty('--dot', color);
-    swatch.textContent = name;
-    $('cohort-key').append(swatch);
-  }
-  $('trajectory-color-guide').textContent = `Each of the ${manifest.particles.toLocaleString()} particles keeps its color from the Both trees reference run. You can follow the same group as the condition or guidance strength changes.`;
+  $('tilted-density').addEventListener('click', event => {
+    state.showTilt = !state.showTilt;
+    event.currentTarget.setAttribute('aria-pressed', String(state.showTilt));
+    $('tilt-readout').hidden = !state.showTilt;
+    renderSampling();
+  });
   $('all-trajectories').addEventListener('click', () => {
     setAllTrajectories(!state.allTrajectories);
     renderSampling();
@@ -1088,5 +1056,4 @@ async function start() {
     samplingStatus(`Unable to load the explorer. Serve the repository over HTTP and check the generated data. ${error.message}`, false);
   }
 }
-trackReadingSection();
 start();
